@@ -1,5 +1,7 @@
 # p12-zborovskiy-andrei
 
+https://fox216540.github.io/p12-zborovskiy-andrei/rss.xml
+
 Dobavit action na github
 
 name: Build entradas index
