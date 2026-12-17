@@ -1,0 +1,14 @@
+services:
+  backend:
+    environment:
+      GIN_MODE: debug
+      SITE_URL: http://localhost:8080
+      ASSETS_DIR: /app/frontend/assets
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./frontend/assets:/app/frontend/assets:ro
+
+  caddy:
+    profiles:
+      - caddy
