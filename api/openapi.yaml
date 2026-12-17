@@ -1,0 +1,633 @@
+openapi: 3.0.3
+info:
+  title: Mi Blog API
+  version: 1.0.0
+  description: API del blog y su administración.
+servers:
+  - url: https://mi-blog.duckdns.org
+paths:
+  /:
+    get:
+      operationId: getHome
+      summary: Página principal con artículos recientes
+      responses:
+        '200':
+          description: Página HTML
+          content:
+            text/html:
+              schema:
+                type: string
+  /rss.xml:
+    get:
+      operationId: getRSS
+      summary: Feed RSS 2.0
+      responses:
+        '200':
+          description: Feed RSS
+          content:
+            application/rss+xml:
+              schema:
+                type: string
+  /atom.xml:
+    get:
+      operationId: getAtom
+      summary: Feed Atom 1.0
+      responses:
+        '200':
+          description: Feed Atom
+          content:
+            application/atom+xml:
+              schema:
+                type: string
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Estado del servidor
+      responses:
+        '200':
+          description: Servidor disponible
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+  /admin:
+    get:
+      operationId: getAdmin
+      summary: Aplicación de administración
+      responses:
+        '200':
+          description: Shell HTML sin datos privados; los datos se cargan con Bearer API
+          content:
+            text/html:
+              schema:
+                type: string
+  /admin/login:
+    get:
+      operationId: getAdminLogin
+      summary: Enlace compatible que abre el shell de administración
+      responses:
+        '200':
+          description: Shell HTML
+  /admin/posts/new:
+    get:
+      operationId: getNewPost
+      summary: Enlace directo al editor de artículo nuevo
+      responses:
+        '200':
+          description: Shell HTML
+  /admin/posts/{filename}:
+    parameters:
+      - $ref: '#/components/parameters/Filename'
+    get:
+      operationId: getEditPost
+      summary: Enlace directo al editor de un artículo
+      responses:
+        '200':
+          description: Shell HTML
+  /admin/drafts/{draftID}:
+    parameters:
+      - $ref: '#/components/parameters/DraftID'
+    get:
+      operationId: getAdminDraftShell
+      summary: Abrir el editor de un borrador
+      responses:
+        '200':
+          description: Shell HTML
+  /api/auth/token:
+    post:
+      operationId: postAuthToken
+      summary: Obtener un token Bearer para la administración
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessTokenRequest'
+      responses:
+        '200':
+          description: Token de acceso firmado
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              example: no-store
+            Set-Cookie:
+              description: Refresh token HttpOnly, SameSite=Strict y Secure en HTTPS
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessTokenResponse'
+        '400':
+          description: Solicitud JSON no válida
+        '401':
+          description: Credenciales no válidas
+        '429':
+          description: Demasiados intentos de autenticación
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              example: '8'
+  /api/auth/refresh:
+    post:
+      operationId: postAuthRefresh
+      summary: Rotar el refresh token y obtener un nuevo access token
+      description: El refresh token se envía en una cookie HttpOnly; cada uso invalida el token anterior.
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          description: Nuevo access token; la cookie refresh se rota
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              example: no-store
+            Set-Cookie:
+              description: Refresh token anterior invalidado y sustituido
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessTokenResponse'
+        '401':
+          description: Refresh token ausente, caducado o reutilizado
+        '403':
+          description: Origen no permitido
+        '429':
+          description: Demasiadas renovaciones
+        '503':
+          description: PostgreSQL no disponible
+  /api/auth/logout:
+    post:
+      operationId: postAuthLogout
+      summary: Revocar la familia del refresh token actual y cerrar sesión
+      security:
+        - refreshCookie: []
+      responses:
+        '204':
+          description: Sesión cerrada y cookie eliminada
+        '403':
+          description: Origen no permitido
+        '500':
+          description: No se pudo revocar la sesión
+        '503':
+          description: PostgreSQL no disponible
+  /api/admin:
+    get:
+      operationId: getAdminDashboard
+      summary: Listar artículos y comentarios recientes
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Datos del panel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDashboard'
+        '401':
+          description: Token Bearer ausente, inválido o expirado
+  /api/admin/drafts:
+    post:
+      operationId: postAdminDraft
+      summary: Crear un borrador nuevo o basado en un artículo publicado
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDraftRequest'
+      responses:
+        '201':
+          description: Borrador nuevo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDraft'
+        '200':
+          description: Borrador existente de un artículo publicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDraft'
+        '401':
+          description: Token Bearer ausente, inválido o expirado
+        '404':
+          description: Artículo de origen no encontrado
+  /api/admin/drafts/{draftID}:
+    parameters:
+      - $ref: '#/components/parameters/DraftID'
+    get:
+      operationId: getAdminDraft
+      summary: Obtener el contenido de un borrador
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Datos del borrador
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDraft'
+        '401':
+          description: Token Bearer ausente, inválido o expirado
+        '404':
+          description: Borrador no encontrado
+    put:
+      operationId: putAdminDraft
+      summary: Guardar el contenido de un borrador
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveDraftRequest'
+      responses:
+        '200':
+          description: Borrador guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDraft'
+        '400':
+          description: Datos del borrador no válidos
+        '401':
+          description: Token Bearer ausente, inválido o expirado
+        '404':
+          description: Borrador no encontrado
+    delete:
+      operationId: deleteAdminDraft
+      summary: Eliminar un borrador
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Borrador eliminado
+        '401':
+          description: Token Bearer ausente, inválido o expirado
+        '404':
+          description: Borrador no encontrado
+  /api/admin/drafts/{draftID}/publish:
+    parameters:
+      - $ref: '#/components/parameters/DraftID'
+    post:
+      operationId: postPublishAdminDraft
+      summary: Publicar un borrador o aplicar cambios al artículo publicado
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Artículo publicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPostSummary'
+        '400':
+          description: El artículo necesita título y contenido
+        '401':
+          description: Token Bearer ausente, inválido o expirado
+        '404':
+          description: Borrador no encontrado
+  /api/admin/preview:
+    post:
+      operationId: postAdminPreview
+      summary: Obtener HTML sanitizado de vista previa sin publicar
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewRequest'
+      responses:
+        '200':
+          description: Vista previa sanitizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewResponse'
+        '400':
+          description: Datos de vista previa no válidos
+        '401':
+          description: Token Bearer ausente, inválido o expirado
+  /api/admin/uploads:
+    post:
+      operationId: postAdminUpload
+      summary: Cargar una imagen del artículo
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Ruta de la imagen cargada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResult'
+        '401':
+          description: Token Bearer ausente, inválido o expirado
+  /api/admin/comments/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    delete:
+      operationId: deleteAdminComment
+      summary: Eliminar un comentario
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Comentario eliminado
+        '401':
+          description: Token Bearer ausente, inválido o expirado
+        '503':
+          description: Base de datos no disponible
+  /comments/{filename}:
+    parameters:
+      - $ref: '#/components/parameters/Filename'
+    post:
+      operationId: postComment
+      summary: Añadir comentario a un artículo
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CommentInput'
+      responses:
+        '303':
+          description: Comentario publicado
+  /uploads/{filename}:
+    parameters:
+      - name: filename
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9_-]+\.(jpg|png|gif|webp)$'
+    get:
+      operationId: getUpload
+      summary: Obtener imagen cargada
+      responses:
+        '200':
+          description: Imagen
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+  /assets/{filename}:
+    parameters:
+      - name: filename
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9_-]+\.(css|js)$'
+    get:
+      operationId: getAsset
+      summary: Obtener recurso estático del frontend
+      responses:
+        '200':
+          description: Archivo estático
+          content:
+            text/css:
+              schema:
+                type: string
+            text/javascript:
+              schema:
+                type: string
+        '404':
+          description: Archivo no encontrado
+  /entradas/{filename}:
+    parameters:
+      - $ref: '#/components/parameters/Filename'
+    get:
+      operationId: getArticle
+      summary: Abrir artículo
+      responses:
+        '200':
+          description: Página HTML del artículo
+        '404':
+          description: Artículo no encontrado
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: blog_refresh
+  parameters:
+    Filename:
+      name: filename
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.html$'
+    DraftID:
+      name: draftID
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{20,64}$'
+  schemas:
+    AccessTokenRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
+    AccessTokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          enum: [Bearer]
+        expires_in:
+          type: integer
+          format: int64
+          example: 900
+    AdminDashboard:
+      type: object
+      required: [posts, drafts, comments]
+      properties:
+        posts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminPostSummary'
+        drafts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminDraftSummary'
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminComment'
+        comments_error:
+          type: string
+    AdminPostSummary:
+      type: object
+      required: [filename, title, date, date_label, url, summary]
+      properties:
+        filename:
+          type: string
+        title:
+          type: string
+        date:
+          type: string
+          format: date
+        date_label:
+          type: string
+        url:
+          type: string
+        summary:
+          type: string
+    AdminPost:
+      allOf:
+        - $ref: '#/components/schemas/AdminPostSummary'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: string
+              description: HTML sanitizado
+    AdminDraftSummary:
+      type: object
+      required: [id, title, date, updated_at]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        date:
+          type: string
+          format: date
+        updated_at:
+          type: string
+          format: date-time
+        post_filename:
+          type: string
+          description: Artículo publicado del que parte este borrador, si lo hay
+    AdminDraft:
+      allOf:
+        - $ref: '#/components/schemas/AdminDraftSummary'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: string
+              description: HTML sanitizado
+    AdminComment:
+      type: object
+      required: [id, post_filename, post_title, author, body, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        post_filename:
+          type: string
+        post_title:
+          type: string
+        author:
+          type: string
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    CreateDraftRequest:
+      type: object
+      properties:
+        post_filename:
+          type: string
+          description: Copiar un artículo publicado a un borrador de edición
+    SaveDraftRequest:
+      type: object
+      required: [title, date, content]
+      properties:
+        title:
+          type: string
+          maxLength: 150
+        date:
+          type: string
+          format: date
+        content:
+          type: string
+          maxLength: 1048576
+    PreviewRequest:
+      type: object
+      required: [title, content]
+      properties:
+        title:
+          type: string
+          maxLength: 150
+        content:
+          type: string
+          maxLength: 1048576
+        date:
+          type: string
+          format: date
+    PreviewResponse:
+      type: object
+      required: [title, content]
+      properties:
+        title:
+          type: string
+        date:
+          type: string
+        content:
+          type: string
+          description: HTML sanitizado para mostrar en vista previa
+    UploadResult:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+    CommentInput:
+      type: object
+      required: [author, body]
+      properties:
+        author:
+          type: string
+          maxLength: 80
+        body:
+          type: string
+          maxLength: 3000
