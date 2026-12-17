@@ -1,0 +1,108 @@
+{{define "head"}}
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{.PageTitle}}</title>
+    <link rel="stylesheet" href="/assets/site.css">
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/">Blog de Andrei</a>
+      <nav class="links">
+        <a class="feed-link" href="/rss.xml">RSS 2.0</a>
+        <a class="feed-link" href="/atom.xml">Atom 1.0</a>
+        <a class="feed-link" href="/admin">Administración</a>
+      </nav>
+    </header>
+    <main>
+{{end}}
+
+{{define "foot"}}
+    </main>
+    <footer>
+      Desarrollado por Andrei ·
+      <a
+        href="https://github.com/Fox216540/p12-zborovskiy-andrei"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Código fuente en GitHub
+      </a>
+    </footer>
+  </body>
+</html>
+{{end}}
+
+{{define "home"}}
+{{template "head" .}}
+      <h1>Blog de Andrei</h1>
+      <p class="muted">Artículos recientes</p>
+
+      {{if .Posts}}
+        {{range .Posts}}
+          <section class="post-preview">
+            <h2><a href="{{.URL}}">{{.Title}}</a></h2>
+            <time class="meta" datetime="{{.Date.Format "2006-01-02"}}">{{.DateText}}</time>
+            <p class="excerpt">{{.Summary}}</p>
+            <a href="{{.URL}}">Leer artículo →</a>
+          </section>
+        {{end}}
+      {{else}}
+        <p class="empty">Todavía no hay artículos publicados.</p>
+      {{end}}
+{{template "foot" .}}
+{{end}}
+
+{{define "article"}}
+{{template "head" .}}
+      <article class="post-article">
+        <p><a href="/">← Todos los artículos</a></p>
+        <h1>{{.Post.Title}}</h1>
+        <time class="meta" datetime="{{.Post.Date.Format "2006-01-02"}}">{{.Post.DateText}}</time>
+        <div class="content">{{.Post.Body}}</div>
+      </article>
+
+      <section class="comment-section" id="comentarios">
+        <h2>Comentarios</h2>
+        {{if .DBError}}
+          <p class="muted">{{.DBError}}</p>
+        {{end}}
+
+        {{range .Comments}}
+          <div class="comment">
+            <strong>{{.Author}}</strong>
+            <time class="meta">{{.CreatedAt.Format "02 Jan 2006 15:04"}}</time>
+            <p>{{.Body}}</p>
+          </div>
+        {{else}}
+          {{if not .DBError}}
+            <p class="muted">Aún no hay comentarios.</p>
+          {{end}}
+        {{end}}
+
+        {{if not .DBError}}
+          <h3>Deja un comentario</h3>
+          <form method="post" action="/comments/{{.Post.Filename}}">
+            <label for="author">Nombre</label>
+            <input id="author" name="author" maxlength="80" required>
+
+            <label for="comment-body">Comentario</label>
+            <textarea id="comment-body" name="body" maxlength="3000" required></textarea>
+
+            <button type="submit">Publicar comentario</button>
+          </form>
+        {{end}}
+      </section>
+{{template "foot" .}}
+{{end}}
+
+{{define "admin-shell"}}
+{{template "head" .}}
+      <div id="admin-app" aria-live="polite">
+        <p class="muted">Cargando administración…</p>
+      </div>
+      <script type="module" src="/assets/admin.js"></script>
+{{template "foot" .}}
+{{end}}
