@@ -1,0 +1,22 @@
+mi-blog.duckdns.org {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
+
+	handle_path /assets/* {
+		root * /srv/assets
+		file_server
+	}
+
+	handle_path /uploads/* {
+		root * /srv/uploads
+		file_server
+	}
+
+	handle {
+		reverse_proxy backend:8080
+	}
+}
